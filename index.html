@@ -2,166 +2,655 @@
 <html lang="ar">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Arabic Balloon Pop</title>
+
 <style>
 body {
-  margin:0;
-  overflow:hidden;
-  font-family:Arial;
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
 }
 
-/* Background layer */
+/* Background */
 #background {
-  position:fixed;
-  top:0; left:0;
-  width:100vw; height:100vh;
-  background: url("PNG image.png") no-repeat center center fixed;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: url("PNG image.png") no-repeat center center;
   background-size: cover;
-  z-index:0;
+  z-index: 0;
 }
 
-/* Foreground game area */
+/* Game area */
 #gameArea {
-  position:relative;
-  width:100vw; height:100vh;
-  z-index:1;
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  z-index: 1;
 }
 
 #instruction, #score, #feedback, #highScore {
-  position:absolute; background:rgba(255,255,255,0.7); padding:10px; border-radius:8px;
+  position: absolute;
+  background: rgba(255,255,255,0.8);
+  padding: 10px;
+  border-radius: 8px;
 }
-#instruction { top:10px; left:10px; font-size:24px; display:none; }
-#score { top:10px; right:10px; font-size:24px; display:none; }
-#highScore { top:50px; right:10px; font-size:20px; display:none; }
-#feedback { bottom:20px; left:50%; transform:translateX(-50%); font-size:28px; font-weight:bold; display:none; }
 
+#instruction {
+  top: 10px;
+  left: 10px;
+  font-size: 24px;
+  display: none;
+}
+
+#score {
+  top: 10px;
+  right: 10px;
+  font-size: 24px;
+  display: none;
+}
+
+#highScore {
+  top: 50px;
+  right: 10px;
+  font-size: 20px;
+  display: none;
+}
+
+#feedback {
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 28px;
+  font-weight: bold;
+  display: none;
+  z-index: 5;
+  text-align: center;
+}
+
+/* Balloons */
 .balloon {
-  position:absolute; width:70px; height:90px; border-radius:50%;
-  display:flex; align-items:center; justify-content:center;
-  font-size:32px; color:white; cursor:pointer;
-  z-index:2; /* balloons above background */
+  position: absolute;
+  width: 70px;
+  height: 90px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: white;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  z-index: 2;
 }
-.balloon.pop { transform:scale(0.1); opacity:0; transition:all 0.3s; }
 
-#startBtn, #resetBtn {
-  font-size:20px; padding:10px 20px; color:white; border:none; border-radius:8px; cursor:pointer;
+.balloon.pop {
+  transform: scale(0.1);
+  opacity: 0;
+  transition: transform 0.3s, opacity 0.3s;
 }
-#startBtn { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:limegreen; }
-#resetBtn { position:absolute; top:90px; right:10px; background:crimson; display:none; }
+
+/* Buttons */
+#startBtn, #resetBtn {
+  font-size: 20px;
+  padding: 10px 20px;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#startBtn {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: limegreen;
+  z-index: 10;
+}
+
+#resetBtn {
+  position: absolute;
+  top: 90px;
+  right: 10px;
+  background: crimson;
+  display: none;
+  z-index: 5;
+}
 </style>
 </head>
+
 <body>
+
 <div id="background"></div>
+
 <div id="gameArea">
+
   <button id="startBtn">ابدأ اللعبة</button>
-  <div id="instruction">استمع واضغط على الحرف الصحيح</div>
+
+  <div id="instruction">
+    استمع واضغط على الحرف الصحيح
+  </div>
+
   <div id="score">النقاط: 0</div>
+
   <div id="highScore">أعلى النقاط: 0</div>
-  <button id="resetBtn">🗑️ امسح أعلى النقاط</button>
+
+  <button id="resetBtn">
+    🗑️ امسح أعلى النقاط
+  </button>
+
   <div id="feedback"></div>
+
 </div>
+
 <script>
-const arabicLetters = ["ا","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي"];
-const colors = ["red","blue","green","purple","orange","pink"];
+
+/* =====================================
+   GAME SETTINGS
+===================================== */
+
+// 🎈 CHANGE BALLOON SPEED HERE
+
+const START_SPEED = 1;
+
+// Speed increase after each correct answer
+const SPEED_INCREASE = 0.2;
+
+// Maximum balloon speed
+const MAX_SPEED = 5;
+
+// Number of balloons per round
+const BALLOON_COUNT = 5;
+
+
+/* =====================================
+   ARABIC LETTERS
+===================================== */
+
+const arabicLetters = [
+  "ا","ب","ت","ث","ج","ح","خ",
+  "د","ذ","ر","ز","س","ش","ص",
+  "ض","ط","ظ","ع","غ","ف","ق",
+  "ك","ل","م","ن","ه","و","ي"
+];
+
+const colors = [
+  "red",
+  "blue",
+  "green",
+  "purple",
+  "orange",
+  "deeppink"
+];
+
+
+/* =====================================
+   AUDIO FILES
+===================================== */
+
 const soundFiles = [
-  "NewRecording18.m4a","NewRecording19.m4a","NewRecording21.m4a",
-  "NewRecording22.m4a","NewRecording23.m4a","NewRecording24.m4a",
-  "NewRecording30.m4a","NewRecording31.m4a","NewRecording32.m4a",
-  "NewRecording33.m4a","NewRecording34.m4a","NewRecording35.m4a",
-  "NewRecording36.m4a","NewRecording37.m4a","NewRecording38.m4a",
-  "NewRecording39.m4a","NewRecording40.m4a","NewRecording41.m4a",
-  "NewRecording42.m4a","NewRecording43.m4a","NewRecording44.m4a",
-  "NewRecording45.m4a","NewRecording46.m4a","NewRecording47.m4a",
-  "NewRecording48.m4a","NewRecording49.m4a","NewRecording50.m4a",
+  "NewRecording18.m4a",
+  "NewRecording19.m4a",
+  "NewRecording21.m4a",
+  "NewRecording22.m4a",
+  "NewRecording23.m4a",
+  "NewRecording24.m4a",
+  "NewRecording30.m4a",
+  "NewRecording31.m4a",
+  "NewRecording32.m4a",
+  "NewRecording33.m4a",
+  "NewRecording34.m4a",
+  "NewRecording35.m4a",
+  "NewRecording36.m4a",
+  "NewRecording37.m4a",
+  "NewRecording38.m4a",
+  "NewRecording39.m4a",
+  "NewRecording40.m4a",
+  "NewRecording41.m4a",
+  "NewRecording42.m4a",
+  "NewRecording43.m4a",
+  "NewRecording44.m4a",
+  "NewRecording45.m4a",
+  "NewRecording46.m4a",
+  "NewRecording47.m4a",
+  "NewRecording48.m4a",
+  "NewRecording49.m4a",
+  "NewRecording50.m4a",
   "NewRecording51.m4a"
 ];
-const audioObjects = soundFiles.map(f => new Audio(f));
 
-// 🎵 Extra sound effects
+const audioObjects = soundFiles.map(file => new Audio(file));
+
 const correctSFX = new Audio("NewRecording52.m4a");
-const wrongSFX   = new Audio("NewRecording53.m4a");
+const wrongSFX = new Audio("NewRecording53.m4a");
 
-let targetIndex, targetLetter, score=0, activeBalloons=[], currentSpeed=2;
-let highScore = localStorage.getItem("highScore") || 0;
-document.getElementById("highScore").innerText = "أعلى النقاط: " + highScore;
 
-function updateScore(change){ 
-  score+=change; if(score<0)score=0; 
-  document.getElementById("score").innerText="النقاط: "+score; 
-  if(score > highScore){
+/* =====================================
+   GAME VARIABLES
+===================================== */
+
+let targetIndex;
+let targetLetter;
+
+let score = 0;
+let currentSpeed = START_SPEED;
+
+let activeBalloons = [];
+
+let roundLocked = false;
+let gameStarted = false;
+
+let roundNumber = 0;
+let feedbackTimer = null;
+
+let highScore = Number(
+  localStorage.getItem("highScore")
+) || 0;
+
+const gameArea = document.getElementById("gameArea");
+
+document.getElementById("highScore").innerText =
+  "أعلى النقاط: " + highScore;
+
+
+/* =====================================
+   SCORE SYSTEM
+===================================== */
+
+function updateScore(change) {
+
+  score += change;
+
+  if (score < 0) {
+    score = 0;
+  }
+
+  document.getElementById("score").innerText =
+    "النقاط: " + score;
+
+  if (score > highScore) {
+
     highScore = score;
+
     localStorage.setItem("highScore", highScore);
-    document.getElementById("highScore").innerText = "أعلى النقاط: " + highScore;
+
+    document.getElementById("highScore").innerText =
+      "أعلى النقاط: " + highScore;
   }
 }
-function showFeedback(msg,color){ 
-  const fb=document.getElementById("feedback"); 
-  fb.innerText=msg; fb.style.color=color; fb.style.display="block"; 
-  setTimeout(()=>fb.style.display="none",1500); 
+
+
+/* =====================================
+   FEEDBACK
+===================================== */
+
+function showFeedback(message, color) {
+
+  const feedback = document.getElementById("feedback");
+
+  clearTimeout(feedbackTimer);
+
+  feedback.innerText = message;
+  feedback.style.color = color;
+  feedback.style.display = "block";
+
+  feedbackTimer = setTimeout(() => {
+    feedback.style.display = "none";
+  }, 1500);
 }
-function createBalloon(letter,positions){
-  const balloon=document.createElement("div");
-  balloon.className="balloon"; balloon.innerText=letter;
-  balloon.style.background=colors[Math.floor(Math.random()*colors.length)];
-  let left; do{ left=Math.random()*(window.innerWidth-70);}while(positions.some(p=>Math.abs(p-left)<80));
-  positions.push(left); balloon.style.left=left+"px"; balloon.style.top=window.innerHeight+"px";
-  document.getElementById("gameArea").appendChild(balloon); activeBalloons.push(balloon);
-  function move(){ 
-    let y=parseFloat(balloon.style.top); 
-    y-=currentSpeed; 
-    balloon.style.top=y+"px"; 
-    if(y<-100){ 
-      balloon.remove(); 
-      activeBalloons=activeBalloons.filter(b=>b!==balloon); 
-      if(activeBalloons.length===0)spawnSetOfBalloons(); 
-    } else requestAnimationFrame(move); 
+
+
+/* =====================================
+   REMOVE BALLOONS
+===================================== */
+
+function clearBalloons() {
+
+  activeBalloons.forEach(balloon => {
+    balloon.remove();
+  });
+
+  activeBalloons = [];
+}
+
+
+/* =====================================
+   BALLOON CREATION
+===================================== */
+
+function createBalloon(letter, left, roundId) {
+
+  const balloon = document.createElement("div");
+
+  balloon.className = "balloon";
+  balloon.innerText = letter;
+
+  balloon.style.background =
+    colors[Math.floor(Math.random() * colors.length)];
+
+  balloon.style.left = left + "px";
+  balloon.style.top = window.innerHeight + "px";
+
+  gameArea.appendChild(balloon);
+
+  activeBalloons.push(balloon);
+
+  let y = window.innerHeight;
+
+  let lastTime = null;
+
+  function move(timestamp) {
+
+    if (
+      !balloon.isConnected ||
+      roundId !== roundNumber ||
+      roundLocked
+    ) {
+      return;
+    }
+
+    if (lastTime === null) {
+      lastTime = timestamp;
+    }
+
+    const deltaTime = Math.min(
+      (timestamp - lastTime) / 16.67,
+      3
+    );
+
+    lastTime = timestamp;
+
+    // Move balloon upward
+    y -= currentSpeed * deltaTime;
+
+    balloon.style.top = y + "px";
+
+    if (y < -100) {
+
+      balloon.remove();
+
+      activeBalloons = activeBalloons.filter(
+        b => b !== balloon
+      );
+
+      if (
+        activeBalloons.length === 0 &&
+        !roundLocked &&
+        roundId === roundNumber
+      ) {
+        nextRound();
+      }
+
+    } else {
+
+      requestAnimationFrame(move);
+
+    }
   }
-  move();
-  balloon.onclick=()=>{ 
-    if(letter===targetLetter){ 
-      updateScore(2); showFeedback("🎉 صحيح! +2","lime"); 
-      correctSFX.currentTime=0; correctSFX.play(); 
-      currentSpeed++; if(currentSpeed>0.5)currentSpeed=0.5; 
-      document.querySelectorAll(".balloon").forEach(b=>{ b.classList.add("pop"); setTimeout(()=>b.remove(),300); });
-      correctSFX.onended = () => { nextRound(); };
-    } else { 
-      updateScore(-1); showFeedback("❌ خطأ -1","red"); 
-      wrongSFX.currentTime=0; wrongSFX.play(); 
-      balloon.classList.add("pop"); 
-      setTimeout(()=>{ balloon.remove(); activeBalloons=activeBalloons.filter(b=>b!==balloon); if(activeBalloons.length===0)spawnSetOfBalloons(); },300); 
-      wrongSFX.onended = () => { nextRound(); };
-    } 
-  };
+
+  requestAnimationFrame(move);
+
+
+  /* =====================================
+     BALLOON CLICK
+  ===================================== */
+
+  balloon.addEventListener("click", () => {
+
+    if (roundLocked || roundId !== roundNumber) {
+      return;
+    }
+
+    if (letter === targetLetter) {
+
+      // Correct answer
+      roundLocked = true;
+
+      updateScore(2);
+
+      showFeedback("🎉 صحيح! +2", "green");
+
+      // Increase balloon speed
+      currentSpeed = Math.min(
+        currentSpeed + SPEED_INCREASE,
+        MAX_SPEED
+      );
+
+      correctSFX.pause();
+      correctSFX.currentTime = 0;
+
+      const soundPromise = correctSFX.play();
+
+      activeBalloons.forEach(b => {
+        b.classList.add("pop");
+      });
+
+      // Continue after sound finishes
+      let continued = false;
+
+      function continueGame() {
+
+        if (continued || roundId !== roundNumber) {
+          return;
+        }
+
+        continued = true;
+        nextRound();
+      }
+
+      correctSFX.onended = continueGame;
+
+      if (soundPromise) {
+        soundPromise.catch(continueGame);
+      }
+
+      // Fallback if audio cannot finish
+      setTimeout(continueGame, 2000);
+
+    } else {
+
+      // Wrong answer
+      roundLocked = true;
+
+      updateScore(-1);
+
+      showFeedback("❌ خطأ -1", "red");
+
+      wrongSFX.pause();
+      wrongSFX.currentTime = 0;
+
+      const soundPromise = wrongSFX.play();
+
+      balloon.classList.add("pop");
+
+      let continued = false;
+
+      function continueGame() {
+
+        if (continued || roundId !== roundNumber) {
+          return;
+        }
+
+        continued = true;
+        nextRound();
+      }
+
+      wrongSFX.onended = continueGame;
+
+      if (soundPromise) {
+        soundPromise.catch(continueGame);
+      }
+
+      setTimeout(continueGame, 2000);
+    }
+
+  });
+
 }
-function spawnSetOfBalloons(){ 
-  activeBalloons=[]; let positions=[]; 
-  let chosen=new Set([targetLetter]); 
-  while(chosen.size<5)chosen.add(arabicLetters[Math.floor(Math.random()*arabicLetters.length)]); 
-  chosen.forEach(letter=>createBalloon(letter,positions)); 
+
+
+/* =====================================
+   SPAWN BALLOONS
+===================================== */
+
+function spawnSetOfBalloons() {
+
+  clearBalloons();
+
+  const chosen = new Set([targetLetter]);
+
+  while (chosen.size < BALLOON_COUNT) {
+
+    const randomLetter =
+      arabicLetters[
+        Math.floor(Math.random() * arabicLetters.length)
+      ];
+
+    chosen.add(randomLetter);
+  }
+
+  // Shuffle letters
+  const shuffledLetters = [...chosen].sort(
+    () => Math.random() - 0.5
+  );
+
+  const width = window.innerWidth;
+
+  const balloonWidth = 70;
+
+  const availableWidth = Math.max(
+    0,
+    width - balloonWidth
+  );
+
+  const spacing =
+    availableWidth / BALLOON_COUNT;
+
+  const positions = [];
+
+  for (let i = 0; i < BALLOON_COUNT; i++) {
+
+    const left = Math.min(
+      availableWidth,
+      spacing * i + Math.random() * spacing
+    );
+
+    positions.push(left);
+  }
+
+  shuffledLetters.forEach((letter, index) => {
+
+    createBalloon(
+      letter,
+      positions[index],
+      roundNumber
+    );
+
+  });
+
 }
-function nextRound(){
-  targetIndex = Math.floor(Math.random()*arabicLetters.length);
+
+
+/* =====================================
+   NEXT ROUND
+===================================== */
+
+function nextRound() {
+
+  if (!gameStarted) {
+    return;
+  }
+
+  roundNumber++;
+
+  roundLocked = false;
+
+  clearBalloons();
+
+  targetIndex = Math.floor(
+    Math.random() * arabicLetters.length
+  );
+
   targetLetter = arabicLetters[targetIndex];
-  let audio = audioObjects[targetIndex];
+
+  const audio = audioObjects[targetIndex];
+
+  audioObjects.forEach(a => {
+    a.pause();
+    a.currentTime = 0;
+  });
+
   audio.currentTime = 0;
-  audio.play();
-  document.getElementById("instruction").innerText = "استمع واضغط على الحرف الصحيح";
+
+  audio.play().catch(() => {
+    console.log("Audio playback unavailable");
+  });
+
+  document.getElementById("instruction").innerText =
+    "استمع واضغط على الحرف الصحيح";
+
   spawnSetOfBalloons();
 }
-document.getElementById("startBtn").onclick=()=>{
-  document.getElementById("startBtn").style.display="none";
-  document.getElementById("instruction").style.display="block";
-  document.getElementById("score").style.display="block";
-  document.getElementById("highScore").style.display="block";
-  document.getElementById("resetBtn").style.display="block";
+
+
+/* =====================================
+   START GAME
+===================================== */
+
+document.getElementById("startBtn").onclick = () => {
+
+  gameStarted = true;
+
+  document.getElementById("startBtn").style.display =
+    "none";
+
+  document.getElementById("instruction").style.display =
+    "block";
+
+  document.getElementById("score").style.display =
+    "block";
+
+  document.getElementById("highScore").style.display =
+    "block";
+
+  document.getElementById("resetBtn").style.display =
+    "block";
+
+  score = 0;
+
+  currentSpeed = START_SPEED;
+
   nextRound();
 };
-document.getElementById("resetBtn").onclick=()=>{
+
+
+/* =====================================
+   RESET HIGH SCORE
+===================================== */
+
+document.getElementById("resetBtn").onclick = () => {
+
   localStorage.removeItem("highScore");
+
   highScore = 0;
-  document.getElementById("highScore").innerText = "أعلى النقاط: 0";
-  showFeedback("🗑️ تم مسح أعلى النقاط","blue");
+
+  document.getElementById("highScore").innerText =
+    "أعلى النقاط: 0";
+
+  showFeedback(
+    "🗑️ تم مسح أعلى النقاط",
+    "blue"
+  );
+
 };
+
 </script>
+
 </body>
 </html>
