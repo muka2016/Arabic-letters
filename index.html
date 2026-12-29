@@ -15,8 +15,7 @@ body {
 /* Background */
 #background {
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100vw;
   height: 100vh;
   background: url("PNG image.png") no-repeat center center;
@@ -29,6 +28,7 @@ body {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   z-index: 1;
 }
@@ -45,6 +45,7 @@ body {
   left: 10px;
   font-size: 24px;
   display: none;
+  max-width: 50%;
 }
 
 #score {
@@ -130,7 +131,6 @@ body {
 <div id="background"></div>
 
 <div id="gameArea">
-
   <button id="startBtn">ابدأ اللعبة</button>
 
   <div id="instruction">
@@ -138,7 +138,6 @@ body {
   </div>
 
   <div id="score">النقاط: 0</div>
-
   <div id="highScore">أعلى النقاط: 0</div>
 
   <button id="resetBtn">
@@ -146,7 +145,6 @@ body {
   </button>
 
   <div id="feedback"></div>
-
 </div>
 
 <script>
@@ -155,18 +153,20 @@ body {
    GAME SETTINGS
 ===================================== */
 
-// 🎈 CHANGE BALLOON SPEED HERE
+// Balloon speed
+const START_SPEED = 1;
 
-const START_SPEED = 2;
-
-// Speed increase after each correct answer
-const SPEED_INCREASE = 1;
+// Speed increase after correct answer
+const SPEED_INCREASE = 0.2;
 
 // Maximum balloon speed
 const MAX_SPEED = 5;
 
-// Number of balloons per round
+// Number of balloons
 const BALLOON_COUNT = 5;
+
+// 🎵 AUDIO SPEED: 1.15 = 15% faster
+const AUDIO_SPEED = 1.15;
 
 
 /* =====================================
@@ -225,10 +225,20 @@ const soundFiles = [
   "NewRecording51.m4a"
 ];
 
-const audioObjects = soundFiles.map(file => new Audio(file));
+// Arabic letter recordings: 15% faster
+const audioObjects = soundFiles.map(file => {
+  const audio = new Audio(file);
+  audio.playbackRate = AUDIO_SPEED;
+  return audio;
+});
 
+// Correct and wrong sound effects
 const correctSFX = new Audio("NewRecording52.m4a");
 const wrongSFX = new Audio("NewRecording53.m4a");
+
+// Sound effects: 15% faster
+correctSFX.playbackRate = AUDIO_SPEED;
+wrongSFX.playbackRate = AUDIO_SPEED;
 
 
 /* =====================================
@@ -245,8 +255,8 @@ let activeBalloons = [];
 
 let roundLocked = false;
 let gameStarted = false;
-
 let roundNumber = 0;
+
 let feedbackTimer = null;
 
 let highScore = Number(
@@ -264,7 +274,6 @@ document.getElementById("highScore").innerText =
 ===================================== */
 
 function updateScore(change) {
-
   score += change;
 
   if (score < 0) {
@@ -275,7 +284,6 @@ function updateScore(change) {
     "النقاط: " + score;
 
   if (score > highScore) {
-
     highScore = score;
 
     localStorage.setItem("highScore", highScore);
@@ -291,7 +299,6 @@ function updateScore(change) {
 ===================================== */
 
 function showFeedback(message, color) {
-
   const feedback = document.getElementById("feedback");
 
   clearTimeout(feedbackTimer);
@@ -311,7 +318,6 @@ function showFeedback(message, color) {
 ===================================== */
 
 function clearBalloons() {
-
   activeBalloons.forEach(balloon => {
     balloon.remove();
   });
@@ -325,7 +331,6 @@ function clearBalloons() {
 ===================================== */
 
 function createBalloon(letter, left, roundId) {
-
   const balloon = document.createElement("div");
 
   balloon.className = "balloon";
@@ -335,18 +340,17 @@ function createBalloon(letter, left, roundId) {
     colors[Math.floor(Math.random() * colors.length)];
 
   balloon.style.left = left + "px";
-  balloon.style.top = window.innerHeight + "px";
+
+  const areaHeight = gameArea.clientHeight;
+  balloon.style.top = areaHeight + "px";
 
   gameArea.appendChild(balloon);
-
   activeBalloons.push(balloon);
 
-  let y = window.innerHeight;
-
+  let y = areaHeight;
   let lastTime = null;
 
   function move(timestamp) {
-
     if (
       !balloon.isConnected ||
       roundId !== roundNumber ||
@@ -366,13 +370,11 @@ function createBalloon(letter, left, roundId) {
 
     lastTime = timestamp;
 
-    // Move balloon upward
     y -= currentSpeed * deltaTime;
 
     balloon.style.top = y + "px";
 
     if (y < -100) {
-
       balloon.remove();
 
       activeBalloons = activeBalloons.filter(
@@ -386,11 +388,8 @@ function createBalloon(letter, left, roundId) {
       ) {
         nextRound();
       }
-
     } else {
-
       requestAnimationFrame(move);
-
     }
   }
 
@@ -402,96 +401,68 @@ function createBalloon(letter, left, roundId) {
   ===================================== */
 
   balloon.addEventListener("click", () => {
-
     if (roundLocked || roundId !== roundNumber) {
       return;
     }
 
+    roundLocked = true;
+
+    let effect;
+
     if (letter === targetLetter) {
-
       // Correct answer
-      roundLocked = true;
-
       updateScore(2);
 
       showFeedback("🎉 صحيح! +2", "green");
 
-      // Increase balloon speed
       currentSpeed = Math.min(
         currentSpeed + SPEED_INCREASE,
         MAX_SPEED
       );
 
-      correctSFX.pause();
-      correctSFX.currentTime = 0;
-
-      const soundPromise = correctSFX.play();
+      effect = correctSFX;
 
       activeBalloons.forEach(b => {
         b.classList.add("pop");
       });
 
-      // Continue after sound finishes
-      let continued = false;
-
-      function continueGame() {
-
-        if (continued || roundId !== roundNumber) {
-          return;
-        }
-
-        continued = true;
-        nextRound();
-      }
-
-      correctSFX.onended = continueGame;
-
-      if (soundPromise) {
-        soundPromise.catch(continueGame);
-      }
-
-      // Fallback if audio cannot finish
-      setTimeout(continueGame, 2000);
-
     } else {
-
       // Wrong answer
-      roundLocked = true;
-
       updateScore(-1);
 
       showFeedback("❌ خطأ -1", "red");
 
-      wrongSFX.pause();
-      wrongSFX.currentTime = 0;
-
-      const soundPromise = wrongSFX.play();
+      effect = wrongSFX;
 
       balloon.classList.add("pop");
-
-      let continued = false;
-
-      function continueGame() {
-
-        if (continued || roundId !== roundNumber) {
-          return;
-        }
-
-        continued = true;
-        nextRound();
-      }
-
-      wrongSFX.onended = continueGame;
-
-      if (soundPromise) {
-        soundPromise.catch(continueGame);
-      }
-
-      setTimeout(continueGame, 2000);
     }
 
-  });
+    effect.pause();
+    effect.currentTime = 0;
+    effect.playbackRate = AUDIO_SPEED;
 
+    let continued = false;
+
+    function continueGame() {
+      if (continued || roundId !== roundNumber) {
+        return;
+      }
+
+      continued = true;
+      nextRound();
+    }
+
+    effect.onended = continueGame;
+
+    const soundPromise = effect.play();
+
+    if (soundPromise) {
+      soundPromise.catch(continueGame);
+    }
+
+    // Fallback if sound cannot finish
+    setTimeout(continueGame, 2000);
+  });
 }
 
 
@@ -500,13 +471,11 @@ function createBalloon(letter, left, roundId) {
 ===================================== */
 
 function spawnSetOfBalloons() {
-
   clearBalloons();
 
   const chosen = new Set([targetLetter]);
 
   while (chosen.size < BALLOON_COUNT) {
-
     const randomLetter =
       arabicLetters[
         Math.floor(Math.random() * arabicLetters.length)
@@ -515,13 +484,17 @@ function spawnSetOfBalloons() {
     chosen.add(randomLetter);
   }
 
-  // Shuffle letters
-  const shuffledLetters = [...chosen].sort(
-    () => Math.random() - 0.5
-  );
+  // Shuffle letters using Fisher-Yates
+  const shuffledLetters = [...chosen];
 
-  const width = window.innerWidth;
+  for (let i = shuffledLetters.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
 
+    [shuffledLetters[i], shuffledLetters[j]] =
+      [shuffledLetters[j], shuffledLetters[i]];
+  }
+
+  const width = gameArea.clientWidth;
   const balloonWidth = 70;
 
   const availableWidth = Math.max(
@@ -529,31 +502,31 @@ function spawnSetOfBalloons() {
     width - balloonWidth
   );
 
-  const spacing =
-    availableWidth / BALLOON_COUNT;
-
   const positions = [];
 
-  for (let i = 0; i < BALLOON_COUNT; i++) {
-
-    const left = Math.min(
-      availableWidth,
-      spacing * i + Math.random() * spacing
-    );
+  // Spread balloons across the screen
+  shuffledLetters.forEach((letter, index) => {
+    const left = availableWidth *
+      (index + 0.5) / BALLOON_COUNT;
 
     positions.push(left);
+  });
+
+  // Shuffle positions independently
+  for (let i = positions.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+
+    [positions[i], positions[j]] =
+      [positions[j], positions[i]];
   }
 
   shuffledLetters.forEach((letter, index) => {
-
     createBalloon(
       letter,
       positions[index],
       roundNumber
     );
-
   });
-
 }
 
 
@@ -562,16 +535,23 @@ function spawnSetOfBalloons() {
 ===================================== */
 
 function nextRound() {
-
   if (!gameStarted) {
     return;
   }
 
   roundNumber++;
-
   roundLocked = false;
 
   clearBalloons();
+
+  // Stop previous audio
+  audioObjects.forEach(audio => {
+    audio.pause();
+    audio.currentTime = 0;
+  });
+
+  correctSFX.pause();
+  wrongSFX.pause();
 
   targetIndex = Math.floor(
     Math.random() * arabicLetters.length
@@ -581,12 +561,8 @@ function nextRound() {
 
   const audio = audioObjects[targetIndex];
 
-  audioObjects.forEach(a => {
-    a.pause();
-    a.currentTime = 0;
-  });
-
   audio.currentTime = 0;
+  audio.playbackRate = AUDIO_SPEED;
 
   audio.play().catch(() => {
     console.log("Audio playback unavailable");
@@ -604,7 +580,6 @@ function nextRound() {
 ===================================== */
 
 document.getElementById("startBtn").onclick = () => {
-
   gameStarted = true;
 
   document.getElementById("startBtn").style.display =
@@ -623,7 +598,6 @@ document.getElementById("startBtn").onclick = () => {
     "block";
 
   score = 0;
-
   currentSpeed = START_SPEED;
 
   nextRound();
@@ -635,7 +609,6 @@ document.getElementById("startBtn").onclick = () => {
 ===================================== */
 
 document.getElementById("resetBtn").onclick = () => {
-
   localStorage.removeItem("highScore");
 
   highScore = 0;
@@ -647,7 +620,6 @@ document.getElementById("resetBtn").onclick = () => {
     "🗑️ تم مسح أعلى النقاط",
     "blue"
   );
-
 };
 
 </script>
